@@ -3,7 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SOLAR SYNTH — Helioseismic Cyberpunk OST Engine</title>
+<title>Solar Synth — Live Helioseismic Cyberpunk OST</title>
+<meta name="description" content="A live solar data sonification engine. Pulls real-time X-ray flux, proton flux, and Kp geomagnetic index from NOAA and turns them into an 80s cyberpunk anime soundtrack.">
+<meta property="og:title" content="Solar Synth — Live Helioseismic Cyberpunk OST">
+<meta property="og:description" content="Real-time NOAA solar data → 80s cyberpunk anime music. X-ray flares drive the FM lead, proton flux drives the bass, geomagnetic storms swell the strings.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#04080f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
@@ -356,19 +361,26 @@
 </div>
 
 <div class="info-panel" id="infoPanel">
-  <strong>Data Source:</strong> NOAA SWPC GOES-18 primary X-ray sensor (1.0–8.0 Å band).
-  Endpoint: <code>services.swpc.noaa.gov/json/goes/primary/xrays-1-day.json</code><br>
-  <strong>Sound Design:</strong> 80s cyberpunk anime OST aesthetic — Akira, Bubblegum Crisis, Megazone 23.
-  DX7-style FM brass stabs for chords, portamento mono bass with glide, gated reverb snare,
-  mechanical 16th-note hi-hat grid with velocity variation, orchestral hit accents on phrase peaks,
-  FM string pad with slow attack. Japanese <em>in</em> scale available for maximum Akira energy.<br>
-  <strong>Song Structure:</strong> INTRO → BUILD → PEAK → OUTRO across two data passes.
-  Solar flux drives harmonic density, filter brightness, and orchestral hit intensity.
-  <strong>Flare Classes:</strong> A → B → C → M → X, each 10× stronger than previous.
+  <strong>Data Sources:</strong> Three live NOAA SWPC feeds fetched in parallel —
+  GOES-18 X-ray flux (1.0–8.0 Å), integral proton flux (≥10 MeV), and planetary Kp geomagnetic index.
+  Each drives a different part of the music. Click any event badge below to jump to that moment.<br>
+  <strong>Sound Design:</strong> 80s cyberpunk anime OST — Akira, Bubblegum Crisis, Megazone 23.
+  DX7-style FM lead with per-note pitch jitter, portamento mono bass with Moog-style glide,
+  FM brass stabs, FM string pad, orchestral hit accents, Kraftwerk-style pitched electronic toms,
+  808 clap. Japanese <em>in</em> scale default — try Phrygian or Harmonic Minor for different moods.<br>
+  <strong>Data → Music mapping:</strong>
+  X-ray flux drives lead melody, brass stabs, and orchestral hits.
+  Proton flux (lags X-rays by hours) drives bass pitch and intensity — often tells a different story.
+  Kp index drives reverb depth and string pad swell — geomagnetic storms = huge wash of strings.
+  Sidechain compression pumps bass and lead on every kick hit.<br>
+  <strong>Song Structure:</strong> Two passes through 24h of data forming INTRO → BUILD → PEAK → OUTRO.
+  PEAK raises the lead an octave and adds a shimmer FM voice above it.
+  Click anywhere on the timeline to seek. Event badges are clickable — jumping to a flare boosts intensity for 16 steps.<br>
+  <strong>Flare Classes:</strong> A (background) → B → C → M → X, each 10× stronger than previous.
 </div>
 
 <div class="data-source-bar">
-  <div class="feed-label">SOURCE: <span>NOAA/SWPC GOES-18 PRIMARY XRAY 1-DAY</span></div>
+  <div class="feed-label">SOURCE: <span>NOAA/SWPC — GOES-18 X-RAY · PROTON FLUX · Kp INDEX</span></div>
   <div class="feed-status" id="feedStatus">AWAITING FETCH</div>
 </div>
 
@@ -473,7 +485,7 @@
 </div>
 
 <div class="footer">
-  <span>NOAA/SWPC GOES PRIMARY XRAY FEED • CYBERPUNK OST ENGINE</span>
+  <span>NOAA/SWPC GOES-18 · X-RAY · PROTON · Kp · LIVE SOLAR SONIFICATION</span>
   <span id="footerStatus">IDLE</span>
 </div>
 
