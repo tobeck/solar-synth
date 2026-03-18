@@ -1,0 +1,1461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SOLAR SYNTH — Helioseismic Cyberpunk OST Engine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #04080f;
+    --bg-panel: rgba(6, 14, 28, 0.9);
+    --border: rgba(0, 180, 255, 0.12);
+    --border-bright: rgba(0, 180, 255, 0.45);
+    --text: #b8d4f0;
+    --text-dim: #2a4060;
+    --text-muted: #162030;
+    --accent: #00b4ff;
+    --accent-cyan: #00ffe0;
+    --accent-magenta: #ff0090;
+    --accent-yellow: #ffe040;
+    --accent-dim: #005880;
+    --flare-a: #0a4a7a;
+    --flare-b: #0070c0;
+    --flare-c: #00b4ff;
+    --flare-m: #ff0090;
+    --flare-x: #ff3030;
+    --mono: 'Share Tech Mono', 'Courier New', monospace;
+    --display: 'Orbitron', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
+
+  /* Scanlines — tighter, more CRT */
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(0,0,0,0.09) 0px,
+      rgba(0,0,0,0.09) 1px,
+      transparent 1px,
+      transparent 2px
+    );
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  /* Blue vignette — neon city glow */
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,5,20,0.7) 100%);
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  .header {
+    padding: 20px 28px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+    background: linear-gradient(180deg, rgba(0,20,50,0.6) 0%, transparent 100%);
+  }
+
+  .header-left { display: flex; align-items: center; gap: 16px; }
+
+  .status-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--accent-dim);
+    box-shadow: 0 0 8px rgba(0,88,128,0.5);
+    transition: all 0.3s;
+  }
+  .status-dot.active {
+    background: var(--accent-cyan);
+    box-shadow: 0 0 12px var(--accent-cyan), 0 0 28px rgba(0,255,224,0.4);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  .status-dot.loading {
+    background: var(--accent-yellow);
+    box-shadow: 0 0 10px rgba(255,224,64,0.5);
+    animation: pulse 0.6s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .title {
+    font-family: var(--display);
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 5px;
+    background: linear-gradient(135deg, var(--accent-cyan), var(--accent), var(--accent-magenta));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    line-height: 1;
+  }
+
+  .subtitle {
+    font-size: 9px;
+    letter-spacing: 4px;
+    color: var(--text-dim);
+    margin-top: 3px;
+  }
+
+  .header-right { display: flex; gap: 8px; }
+
+  .btn-ghost {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--accent);
+    padding: 6px 14px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-ghost:hover {
+    border-color: var(--border-bright);
+    background: rgba(0,180,255,0.05);
+    box-shadow: 0 0 10px rgba(0,180,255,0.1);
+  }
+
+  .data-source-bar {
+    padding: 10px 28px;
+    background: rgba(0,180,255,0.02);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+  .data-source-bar .feed-label { color: var(--text-dim); }
+  .data-source-bar .feed-label span { color: var(--accent); }
+  .data-source-bar .feed-status { color: var(--text-dim); }
+  .data-source-bar .feed-status.live { color: var(--accent-cyan); }
+  .data-source-bar .feed-status.error { color: var(--flare-x); }
+
+  .telemetry {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 1px;
+    padding: 1px 28px;
+    margin: 14px 0 0;
+  }
+
+  .telem-cell {
+    background: var(--bg-panel);
+    padding: 10px 14px;
+    position: relative;
+  }
+  .telem-cell.highlight { border-left: 3px solid var(--accent); }
+  .telem-label {
+    font-size: 8px;
+    letter-spacing: 2.5px;
+    color: var(--text-dim);
+    margin-bottom: 5px;
+  }
+  .telem-value {
+    font-size: 15px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    transition: color 0.3s;
+  }
+
+  .viz-container { padding: 14px 28px; }
+  #vizCanvas {
+    width: 100%; height: 300px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    display: block;
+    cursor: crosshair;
+  }
+  .viz-row-labels {
+    display: flex;
+    justify-content: flex-start;
+    gap: 24px;
+    font-size: 8px;
+    letter-spacing: 2px;
+    margin-top: 5px;
+    padding: 0 2px;
+  }
+  .viz-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 8px;
+    color: var(--text-dim);
+    letter-spacing: 1.5px;
+    margin-top: 3px;
+  }
+
+  .flare-legend {
+    padding: 0 28px;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .flare-legend .legend-label { font-size: 8px; letter-spacing: 2px; color: var(--text-dim); }
+  .flare-class {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 10px; color: var(--text-dim); transition: all 0.2s;
+  }
+  .flare-class.active { font-weight: bold; }
+  .flare-swatch { width: 8px; height: 8px; border-radius: 1px; transition: box-shadow 0.3s; }
+  .intensity-bar-track {
+    flex: 1; height: 4px; background: var(--bg-panel);
+    border-radius: 2px; margin-left: 14px; min-width: 80px;
+  }
+  .intensity-bar-fill {
+    height: 100%; border-radius: 2px;
+    background: linear-gradient(90deg, var(--flare-a), var(--flare-b), var(--flare-c), var(--flare-m), var(--flare-x));
+    transition: width 0.15s;
+  }
+
+  .controls {
+    padding: 16px 28px;
+    display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end;
+  }
+
+  .btn-play {
+    border: none; color: #fff;
+    padding: 13px 32px;
+    font-family: var(--mono); font-size: 13px; font-weight: bold;
+    letter-spacing: 4px; cursor: pointer; text-transform: uppercase; transition: all 0.2s;
+  }
+  .btn-play.play {
+    background: linear-gradient(135deg, var(--accent), var(--accent-cyan));
+    box-shadow: 0 0 18px rgba(0,180,255,0.35);
+  }
+  .btn-play.stop {
+    background: linear-gradient(135deg, var(--accent-magenta), #aa0060);
+    box-shadow: 0 0 22px rgba(255,0,144,0.4);
+  }
+  .btn-play:hover { transform: translateY(-1px); filter: brightness(1.15); }
+
+  .btn-secondary {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    color: var(--accent);
+    padding: 13px 22px;
+    font-family: var(--mono); font-size: 10px; letter-spacing: 3px;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .btn-secondary:hover { border-color: var(--border-bright); background: rgba(0,180,255,0.05); }
+
+  .control-group { display: flex; flex-direction: column; gap: 6px; }
+  .control-label { font-size: 8px; letter-spacing: 2.5px; color: var(--text-dim); }
+
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    width: 130px; height: 4px; border-radius: 2px;
+    background: var(--bg-panel); outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px;
+    border-radius: 2px; background: var(--accent); cursor: pointer; border: none;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 14px; height: 14px;
+    border-radius: 2px; background: var(--accent); cursor: pointer; border: none;
+  }
+
+  select {
+    background: var(--bg-panel); border: 1px solid var(--border);
+    color: var(--text); padding: 8px 14px;
+    font-family: var(--mono); font-size: 11px; letter-spacing: 1px; cursor: pointer;
+  }
+  select:focus, button:focus { outline: 1px solid var(--border-bright); outline-offset: 2px; }
+  select option { background: #060e1c; color: var(--text); }
+
+  .info-panel {
+    padding: 16px 28px;
+    background: rgba(0,180,255,0.02);
+    border-bottom: 1px solid var(--border);
+    font-size: 11px; line-height: 1.8; color: #4a7090; display: none;
+  }
+  .info-panel.open { display: block; }
+  .info-panel strong { color: var(--accent); }
+  .info-panel code {
+    background: rgba(0,180,255,0.08); padding: 2px 6px;
+    font-size: 10px; color: var(--accent-cyan);
+  }
+
+  .event-log { padding: 10px 28px 14px; }
+  .event-log-title { font-size: 8px; letter-spacing: 2.5px; color: var(--text-dim); margin-bottom: 8px; }
+  .event-log-entries { display: flex; gap: 6px; flex-wrap: wrap; }
+  .event-entry {
+    background: var(--bg-panel); padding: 5px 10px;
+    font-size: 9px; letter-spacing: 1px;
+    border-left: 2px solid var(--text-dim); color: var(--text-dim);
+    cursor: default;
+    transition: all 0.15s;
+  }
+  .event-entry.clickable {
+    cursor: pointer;
+  }
+  .event-entry.clickable:hover {
+    background: rgba(0,180,255,0.08);
+    border-left-width: 3px;
+    transform: translateX(2px);
+  }
+  .event-entry.M { border-color: var(--flare-m); color: var(--flare-m); }
+  .event-entry.X { border-color: var(--flare-x); color: var(--flare-x); }
+  .event-entry.C { border-color: var(--flare-c); color: var(--flare-c); }
+
+  .footer {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    padding: 8px 28px;
+    background: rgba(4,8,15,0.96);
+    border-top: 1px solid var(--border);
+    font-size: 8px; letter-spacing: 1.5px; color: var(--text-muted);
+    display: flex; justify-content: space-between; z-index: 500;
+  }
+  .footer a { color: var(--text-dim); text-decoration: none; }
+
+  @media (max-width: 700px) {
+    .telemetry { grid-template-columns: repeat(3, 1fr); }
+    .controls { gap: 10px; }
+    .title { font-size: 16px; letter-spacing: 3px; }
+    input[type="range"] { width: 100px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="status-dot" id="statusDot"></div>
+    <div>
+      <div class="title">SOLAR SYNTH</div>
+      <div class="subtitle">HELIOSEISMIC CYBERPUNK OST ENGINE v7.0</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="btn-ghost" id="btnInfo">INFO</button>
+    <button class="btn-ghost" id="btnRefresh">↻ REFRESH DATA</button>
+  </div>
+</div>
+
+<div class="info-panel" id="infoPanel">
+  <strong>Data Source:</strong> NOAA SWPC GOES-18 primary X-ray sensor (1.0–8.0 Å band).
+  Endpoint: <code>services.swpc.noaa.gov/json/goes/primary/xrays-1-day.json</code><br>
+  <strong>Sound Design:</strong> 80s cyberpunk anime OST aesthetic — Akira, Bubblegum Crisis, Megazone 23.
+  DX7-style FM brass stabs for chords, portamento mono bass with glide, gated reverb snare,
+  mechanical 16th-note hi-hat grid with velocity variation, orchestral hit accents on phrase peaks,
+  FM string pad with slow attack. Japanese <em>in</em> scale available for maximum Akira energy.<br>
+  <strong>Song Structure:</strong> INTRO → BUILD → PEAK → OUTRO across two data passes.
+  Solar flux drives harmonic density, filter brightness, and orchestral hit intensity.
+  <strong>Flare Classes:</strong> A → B → C → M → X, each 10× stronger than previous.
+</div>
+
+<div class="data-source-bar">
+  <div class="feed-label">SOURCE: <span>NOAA/SWPC GOES-18 PRIMARY XRAY 1-DAY</span></div>
+  <div class="feed-status" id="feedStatus">AWAITING FETCH</div>
+</div>
+
+<div class="telemetry">
+  <div class="telem-cell highlight">
+    <div class="telem-label">FLARE CLASS</div>
+    <div class="telem-value" id="tvFlareClass" style="color:var(--flare-a)">—</div>
+  </div>
+  <div class="telem-cell">
+    <div class="telem-label">X-RAY FLUX</div>
+    <div class="telem-value" id="tvFlux">—</div>
+  </div>
+  <div class="telem-cell">
+    <div class="telem-label">PEAK FLUX 24H</div>
+    <div class="telem-value" id="tvPeak">—</div>
+  </div>
+  <div class="telem-cell">
+    <div class="telem-label">INTENSITY</div>
+    <div class="telem-value" id="tvIntensity">—</div>
+  </div>
+  <div class="telem-cell">
+    <div class="telem-label">TIMESTAMP</div>
+    <div class="telem-value" id="tvTimestamp">—</div>
+  </div>
+  <div class="telem-cell">
+    <div class="telem-label">STEP</div>
+    <div class="telem-value" id="tvStep">—</div>
+  </div>
+  <div class="telem-cell">
+    <div class="telem-label">SECTION</div>
+    <div class="telem-value" id="tvSection" style="color:var(--accent)">—</div>
+  </div>
+</div>
+
+<div class="viz-container">
+  <canvas id="vizCanvas"></canvas>
+  <div class="viz-row-labels">
+    <span style="color:#00b4ff">▸ X-RAY FLUX</span>
+    <span style="color:#ffe040">▸ PROTON FLUX</span>
+    <span style="color:#00ffe0">▸ Kp INDEX</span>
+  </div>
+  <div class="viz-labels">
+    <span id="vizStartTime">—</span>
+    <span id="vizCenterLabel">CLICK TIMELINE TO SEEK · CLICK EVENT BADGES TO JUMP</span>
+    <span id="vizEndTime">—</span>
+  </div>
+</div>
+
+<div class="flare-legend">
+  <span class="legend-label">CLASSES:</span>
+  <div class="flare-class" data-class="A"><div class="flare-swatch" style="background:var(--flare-a)"></div> A</div>
+  <div class="flare-class" data-class="B"><div class="flare-swatch" style="background:var(--flare-b)"></div> B</div>
+  <div class="flare-class" data-class="C"><div class="flare-swatch" style="background:var(--flare-c)"></div> C</div>
+  <div class="flare-class" data-class="M"><div class="flare-swatch" style="background:var(--flare-m)"></div> M</div>
+  <div class="flare-class" data-class="X"><div class="flare-swatch" style="background:var(--flare-x)"></div> X</div>
+  <div class="intensity-bar-track"><div class="intensity-bar-fill" id="intensityBar" style="width:0%"></div></div>
+</div>
+
+<div class="event-log" id="eventLog">
+  <div class="event-log-title">NOTABLE EVENTS (24H)</div>
+  <div class="event-log-entries" id="eventEntries">
+    <div class="event-entry" style="color:var(--text-dim)">Fetching data…</div>
+  </div>
+</div>
+
+<div class="controls">
+  <button class="btn-play play" id="btnPlay">▶ ENGAGE</button>
+  <div class="control-group">
+    <div class="control-label">BPM: <span id="bpmVal">118</span></div>
+    <input type="range" id="bpmSlider" min="60" max="200" value="118">
+  </div>
+  <div class="control-group">
+    <div class="control-label">REVERB: <span id="reverbVal">55</span>%</div>
+    <input type="range" id="reverbSlider" min="0" max="100" value="55">
+  </div>
+  <div class="control-group">
+    <div class="control-label">DELAY: <span id="delayVal">30</span>%</div>
+    <input type="range" id="delaySlider" min="0" max="100" value="30">
+  </div>
+  <div class="control-group">
+    <div class="control-label">STAB MIX: <span id="stabVal">70</span>%</div>
+    <input type="range" id="stabSlider" min="0" max="100" value="70">
+  </div>
+  <div class="control-group">
+    <div class="control-label">SCALE</div>
+    <select id="scaleSelect">
+      <option value="in">JAPANESE IN</option>
+      <option value="phrygian">PHRYGIAN</option>
+      <option value="minor">NATURAL MINOR</option>
+      <option value="harmonicMinor">HARMONIC MINOR</option>
+      <option value="dorian">DORIAN</option>
+    </select>
+  </div>
+  <div class="control-group">
+    <div class="control-label">STEPS</div>
+    <select id="stepsSelect">
+      <option value="32">32</option>
+      <option value="64" selected>64</option>
+      <option value="128">128</option>
+    </select>
+  </div>
+</div>
+
+<div class="footer">
+  <span>NOAA/SWPC GOES PRIMARY XRAY FEED • CYBERPUNK OST ENGINE</span>
+  <span id="footerStatus">IDLE</span>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+<script>
+// ============================================================
+// SOLAR SYNTH v7 — Cyberpunk OST + Multi-Feed + Click-to-Seek
+// Akira / Bubblegum Crisis / Megazone 23 aesthetic
+// ============================================================
+
+
+// Scales — Japanese 'in' scale is the centrepiece (0,1,5,7,8)
+const SCALES = {
+  in:            [0, 1, 5, 7, 8],          // Japanese in-scale — haunting, very Akira
+  phrygian:      [0, 1, 3, 5, 7, 8, 10],
+  minor:         [0, 2, 3, 5, 7, 8, 10],
+  harmonicMinor: [0, 2, 3, 5, 7, 8, 11],
+  dorian:        [0, 2, 3, 5, 7, 9, 10],
+};
+
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+const FLARE_COLORS = { A:'#0a4a7a', B:'#0070c0', C:'#00b4ff', M:'#ff0090', X:'#ff3030' };
+const FLARE_GLOW   = { A:'rgba(10,74,122,0.3)', B:'rgba(0,112,192,0.4)', C:'rgba(0,180,255,0.5)', M:'rgba(255,0,144,0.7)', X:'rgba(255,48,48,0.9)' };
+
+// ============================================================
+// SONG STRUCTURE
+// ============================================================
+const SONG_SECTIONS = [
+  { name: 'INTRO',  padStart: 0.0,  padEnd: 0.25, drums: 'sparse',   orch: false, leadOct: 3 },
+  { name: 'BUILD',  padStart: 0.25, padEnd: 0.5,  drums: 'driving',  orch: true,  leadOct: 3 },
+  { name: 'PEAK',   padStart: 0.5,  padEnd: 0.75, drums: 'driving',  orch: true,  leadOct: 4 },
+  { name: 'OUTRO',  padStart: 0.75, padEnd: 1.0,  drums: 'sparse',   orch: false, leadOct: 3 },
+];
+
+// Melodic motifs — shaped for minor/phrygian/in scales
+// 16-step patterns, null = rest, number = scale degree offset
+const MELODY_MOTIFS = [
+  // INTRO — sparse, descending, cinematic
+  [0, null, null, null,  -1, null, null, null,  0, null, 1, null,  null, null, null, null],
+  // BUILD — driving rhythm, climbing
+  [0, null, 1, null,  2, null, 3, null,  2, null, 1, 0,  null, 2, null, null],
+  // PEAK — intense leaps, maximum drama
+  [3, null, null, 5,  null, 4, null, 3,  5, null, null, null, 4, 3, null, 1],
+  // OUTRO — slow resolution, falling back to root
+  [3, null, 2, null,  1, null, 0, null,  null, null, 0, null,  null, null, null, null],
+];
+
+// Portamento bass patterns — scale degree offsets, 16 steps
+// null = tied/held, number = new note
+const BASS_PATTERNS = {
+  sparse:  [0, null, null, null,  4, null, null, null,  3, null, null, null,  0, null, null, null],
+  driving: [0, null, 3, null,     0, null, 4, null,     3, null, 0, null,     4, null, 3, null],
+};
+
+// FM Brass stab chord voicings — root offsets for 3-note stabs
+// Each entry: [root_off, third_off, fifth_off] in scale degrees
+const STAB_VOICINGS = {
+  low:    [[0, 2, 4]],
+  mid:    [[0, 2, 4], [3, 5, 7]],
+  high:   [[0, 2, 4], [3, 5, 7], [5, 7, 9]],
+  tense:  [[0, 1, 4], [2, 4, 6]],  // crunchy — for X-class
+};
+
+// ---------- State ----------
+let solarData   = [];   // X-ray (drives lead + stabs)
+let protonData  = [];   // Proton flux (drives bass)
+let kpData      = [];   // Kp index (drives reverb + pad)
+let rawEvents   = [];
+let isPlaying   = false;
+let currentStep = -1;
+let seekStep    = -1;   // -1 = no pending seek
+let flareBoostSteps = 0; // countdown for flare-jump intensity boost
+let currentScale = 'in';
+let stepCount    = 64;
+let currentSectionName = '';
+
+// Audio refs
+let lead, shimmer, bass, pad, orchHit, stabSynth, noise;
+let kick, snare, rimshot, tomHi, tomMid, tomLo;
+let reverb, gatedReverb, delay, compressor, analyser;
+let sidechainEnv, kickGain, bassGain; // sidechain pump
+let sequenceLoop;
+
+// ---------- DOM refs ----------
+const $statusDot    = document.getElementById('statusDot');
+const $btnPlay      = document.getElementById('btnPlay');
+const $sectionDisplay = document.getElementById('tvSection');
+const $btnRefresh   = document.getElementById('btnRefresh');
+const $btnInfo      = document.getElementById('btnInfo');
+const $infoPanel    = document.getElementById('infoPanel');
+const $feedStatus   = document.getElementById('feedStatus');
+const $bpmSlider    = document.getElementById('bpmSlider');
+const $bpmVal       = document.getElementById('bpmVal');
+const $reverbSlider = document.getElementById('reverbSlider');
+const $reverbVal    = document.getElementById('reverbVal');
+const $delaySlider  = document.getElementById('delaySlider');
+const $delayVal     = document.getElementById('delayVal');
+const $stabSlider   = document.getElementById('stabSlider');
+const $stabVal      = document.getElementById('stabVal');
+const $scaleSelect  = document.getElementById('scaleSelect');
+const $stepsSelect  = document.getElementById('stepsSelect');
+const $intensityBar = document.getElementById('intensityBar');
+const $footerStatus = document.getElementById('footerStatus');
+const $vizCanvas    = document.getElementById('vizCanvas');
+const ctx           = $vizCanvas.getContext('2d');
+
+const $tvFlareClass = document.getElementById('tvFlareClass');
+const $tvFlux       = document.getElementById('tvFlux');
+const $tvPeak       = document.getElementById('tvPeak');
+const $tvIntensity  = document.getElementById('tvIntensity');
+const $tvTimestamp  = document.getElementById('tvTimestamp');
+const $tvStep       = document.getElementById('tvStep');
+
+// ============================================================
+// DATA FETCHING — three parallel NOAA feeds
+// ============================================================
+
+const NOAA_XRAY   = 'https://services.swpc.noaa.gov/json/goes/primary/xrays-1-day.json';
+const NOAA_PROTON = 'https://services.swpc.noaa.gov/json/goes/primary/integral-protons-1-day.json';
+const NOAA_KP     = 'https://services.swpc.noaa.gov/json/planetary_k_index_1m.json';
+
+function fluxToFlareClass(flux) {
+  if (flux >= 1e-4) return 'X';
+  if (flux >= 1e-5) return 'M';
+  if (flux >= 1e-6) return 'C';
+  if (flux >= 1e-7) return 'B';
+  return 'A';
+}
+
+function fluxToIntensity(flux, minFlux, maxFlux) {
+  const logMin = Math.log10(Math.max(minFlux, 1e-9));
+  const logMax = Math.log10(Math.max(maxFlux, 1e-4));
+  const logVal = Math.log10(Math.max(flux, 1e-9));
+  return Math.max(0.02, Math.min(1.0, (logVal - logMin) / (logMax - logMin)));
+}
+
+function linearNorm(val, min, max) {
+  return Math.max(0, Math.min(1, (val - min) / (max - min || 1)));
+}
+
+function downsampleData(raw, targetSteps) {
+  if (raw.length <= targetSteps) return raw;
+  const step = raw.length / targetSteps;
+  const result = [];
+  for (let i = 0; i < targetSteps; i++) {
+    const start = Math.floor(i * step);
+    const end   = Math.floor((i + 1) * step);
+    const chunk = raw.slice(start, end);
+    let peak = chunk[0];
+    for (const entry of chunk) { if (entry.intensity > peak.intensity) peak = entry; }
+    result.push({ ...peak });
+  }
+  return result;
+}
+
+async function safeFetch(url) {
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return await r.json();
+  } catch(e) { return null; }
+}
+
+async function fetchSolarData() {
+  $feedStatus.textContent = 'FETCHING 3 FEEDS…';
+  $feedStatus.className = 'feed-status';
+  $statusDot.className = 'status-dot loading';
+
+  const [xrayJson, protonJson, kpJson] = await Promise.all([
+    safeFetch(NOAA_XRAY),
+    safeFetch(NOAA_PROTON),
+    safeFetch(NOAA_KP),
+  ]);
+
+  let liveCount = 0;
+
+  // ---- X-RAY ----
+  try {
+    const valid = xrayJson ? xrayJson.filter(d => d.flux != null && d.flux > 0 && d.energy === '0.1-0.8nm') : [];
+    if (valid.length > 0) {
+      const fluxes = valid.map(d => d.flux);
+      const minF = Math.min(...fluxes), maxF = Math.max(...fluxes);
+      const rawEntries = valid.map(d => ({
+        time_tag: d.time_tag, flux: d.flux,
+        flareClass: fluxToFlareClass(d.flux),
+        intensity:  fluxToIntensity(d.flux, minF, maxF),
+      }));
+      rawEvents = rawEntries;
+      solarData = downsampleData(rawEntries, stepCount);
+      const peak = rawEntries.reduce((a,b) => a.flux > b.flux ? a : b);
+      $tvPeak.textContent = peak.flux.toExponential(2) + ' W/m²';
+      $tvPeak.style.color = FLARE_COLORS[peak.flareClass];
+      if (rawEntries.length > 0) {
+        document.getElementById('vizStartTime').textContent = rawEntries[0].time_tag.replace('T',' ').slice(0,16)+' UTC';
+        document.getElementById('vizEndTime').textContent   = rawEntries[rawEntries.length-1].time_tag.replace('T',' ').slice(0,16)+' UTC';
+      }
+      populateEventLog(rawEntries);
+      liveCount++;
+    } else { generateFallbackData('xray'); }
+  } catch(e) { generateFallbackData('xray'); }
+
+  // ---- PROTON FLUX (≥10 MeV) ----
+  try {
+    const valid = protonJson ? protonJson.filter(d => d.flux != null && d.flux > 0 && (d.energy === '>=10 MeV' || d.channel === 'P2')) : [];
+    if (valid.length > 0) {
+      const fluxes = valid.map(d => d.flux);
+      const minF = Math.min(...fluxes), maxF = Math.max(...fluxes);
+      const raw = valid.map(d => ({
+        time_tag:  d.time_tag, flux: d.flux,
+        intensity: fluxToIntensity(d.flux, minF, Math.max(maxF, minF * 10)),
+      }));
+      protonData = downsampleData(raw, stepCount);
+      liveCount++;
+    } else { generateFallbackData('proton'); }
+  } catch(e) { generateFallbackData('proton'); }
+
+  // ---- Kp INDEX ----
+  try {
+    const valid = kpJson ? kpJson.filter(d => d.kp != null) : [];
+    if (valid.length > 0) {
+      const raw = valid.map(d => ({
+        time_tag:  d.time_tag,
+        kp:        parseFloat(d.kp),
+        intensity: linearNorm(parseFloat(d.kp), 0, 9),
+      }));
+      kpData = downsampleData(raw, stepCount);
+      liveCount++;
+    } else { generateFallbackData('kp'); }
+  } catch(e) { generateFallbackData('kp'); }
+
+  $feedStatus.textContent = liveCount === 3
+    ? `LIVE — 3 FEEDS — ${solarData.length} STEPS`
+    : liveCount > 0 ? `PARTIAL — ${liveCount}/3 FEEDS LIVE` : 'SIMULATED DATA';
+  $feedStatus.className = liveCount > 0 ? 'feed-status live' : 'feed-status error';
+  $statusDot.className = 'status-dot';
+  drawStaticViz();
+  return liveCount > 0;
+}
+
+function generateFallbackData(feed) {
+  let intensity = 0.2, trend = 0.01;
+  const arr = [];
+  for (let i = 0; i < stepCount; i++) {
+    trend += (Math.random() - 0.5) * 0.02;
+    trend = Math.max(-0.05, Math.min(0.05, trend));
+    intensity += trend;
+    if (Math.random() < 0.08) intensity += Math.random() * 0.5;
+    intensity = Math.max(0.02, Math.min(1.0, intensity));
+    if (intensity > 0.6) intensity *= 0.94;
+    const fc = intensity > 0.85 ? 'X' : intensity > 0.6 ? 'M' : intensity > 0.35 ? 'C' : intensity > 0.15 ? 'B' : 'A';
+    arr.push({ step: i, intensity, flareClass: fc, flux: intensity * 1e-4,
+      kp: intensity * 9,
+      time_tag: new Date(Date.now() - (stepCount - i) * 22.5 * 60000).toISOString() });
+  }
+  if (feed === 'xray' || !feed)   solarData  = arr;
+  if (feed === 'proton' || !feed) protonData = arr.map(d => ({ ...d, intensity: d.intensity * 0.6 }));
+  if (feed === 'kp' || !feed)     kpData     = arr.map(d => ({ ...d, intensity: d.intensity * 0.5 }));
+}
+
+function populateEventLog(entries) {
+  const notable = entries.filter(e => ['C','M','X'].includes(e.flareClass));
+  const $container = document.getElementById('eventEntries');
+  if (notable.length === 0) {
+    $container.innerHTML = '<div class="event-entry">No significant events in last 24h — quiet Sun</div>';
+    return;
+  }
+  const events = [];
+  let current = null;
+  for (const e of notable) {
+    if (!current || e.flareClass !== current.flareClass) {
+      if (current) events.push(current);
+      current = { ...e };
+    } else if (e.flux > current.flux) { current = { ...e }; }
+  }
+  if (current) events.push(current);
+  const top = events.sort((a,b) => b.flux - a.flux).slice(0, 8);
+  // Find which solarData step each event maps to for seek
+  $container.innerHTML = top.map(e => {
+    const t = e.time_tag.replace('T',' ').slice(11,16);
+    // Find closest step index by time
+    const targetTime = new Date(e.time_tag).getTime();
+    let closestStep = 0, closestDiff = Infinity;
+    solarData.forEach((d, i) => {
+      const diff = Math.abs(new Date(d.time_tag).getTime() - targetTime);
+      if (diff < closestDiff) { closestDiff = diff; closestStep = i; }
+    });
+    return `<div class="event-entry ${e.flareClass} clickable" data-step="${closestStep}">${e.flareClass}-CLASS ${e.flux.toExponential(1)} @ ${t} UTC ▶</div>`;
+  }).join('');
+
+  // Wire up click-to-seek on event badges
+  $container.querySelectorAll('.event-entry.clickable').forEach(el => {
+    el.addEventListener('click', () => {
+      const step = parseInt(el.dataset.step);
+      if (!isNaN(step)) seekToStep(step, true);
+    });
+  });
+}
+
+
+// ============================================================
+// MUSIC THEORY HELPERS
+// ============================================================
+
+function scaleNote(scaleName, degree, octave) {
+  const s = SCALES[scaleName] || SCALES.in;
+  const len = s.length;
+  const oct = octave + Math.floor(degree / len);
+  const semi = s[((degree % len) + len) % len];
+  return NOTE_NAMES[semi % 12] + Math.max(0, oct);
+}
+
+function intensityToDegree(intensity, scaleLen) {
+  return Math.floor(Math.pow(intensity, 0.7) * (scaleLen - 1));
+}
+
+function getSongSection(globalProgress) {
+  for (const sec of SONG_SECTIONS) {
+    if (globalProgress >= sec.padStart && globalProgress < sec.padEnd) return sec;
+  }
+  return SONG_SECTIONS[SONG_SECTIONS.length - 1];
+}
+
+function getMotifForSection(sectionName) {
+  if (sectionName === 'INTRO') return MELODY_MOTIFS[0];
+  if (sectionName === 'BUILD') return MELODY_MOTIFS[1];
+  if (sectionName === 'PEAK')  return MELODY_MOTIFS[2];
+  return MELODY_MOTIFS[3];
+}
+
+// ============================================================
+// SEEK
+// ============================================================
+
+function seekToStep(step, isFlareJump = false) {
+  seekStep = Math.max(0, Math.min(step, solarData.length - 1));
+  if (isFlareJump) flareBoostSteps = 16; // boost intensity for 16 steps after flare jump
+  if (!isPlaying) {
+    // If stopped, just update the visual cursor
+    currentStep = seekStep;
+    seekStep = -1;
+    drawStaticViz();
+  }
+  // If playing, the sequencer loop picks up seekStep on next tick
+}
+
+// ============================================================
+// AUDIO ENGINE — Cyberpunk Anime OST
+// ============================================================
+
+function initAudio() {
+  // Always build a fresh audio graph — disposeAudio() nulls all refs on stop
+  // so this is safe to call on every play
+
+  compressor = new Tone.Compressor({ threshold: -18, ratio: 4, attack: 0.003, release: 0.25 }).toDestination();
+
+  // Big hall reverb — everything goes through this
+  reverb = new Tone.Reverb({ decay: 6.0, wet: 0.55 }).connect(compressor);
+
+  // Short plate delay for the 808 clap — tight stereo spread, no long tail
+  gatedReverb = new Tone.FeedbackDelay({ delayTime: 0.018, feedback: 0.0, wet: 0.45 }).connect(compressor);
+
+  // Slapback delay — DX7-era production staple
+  delay = new Tone.FeedbackDelay({ delayTime: '8n', feedback: 0.25, wet: 0.3 }).connect(reverb);
+
+  // ---- SIDECHAIN GAIN NODES — must exist before lead/bass are created ----
+  kickGain = new Tone.Gain(1).connect(compressor);
+  bassGain = new Tone.Gain(1).connect(compressor);
+  sidechainEnv = null; // automation done inline via gain ramps in sequencer
+
+  // ---- LEAD — DX7-style FM electric piano / bell tone ----
+  // Sine + partial harmonics = the Yamaha DX7 'E.Piano 1' character
+  lead = new Tone.FMSynth({
+    harmonicity: 3.01,
+    modulationIndex: 14,
+    oscillator: { type: 'sine' },
+    envelope: { attack: 0.002, decay: 0.3, sustain: 0.4, release: 1.2 },
+    modulation: { type: 'sine' },
+    modulationEnvelope: { attack: 0.002, decay: 0.5, sustain: 0.1, release: 0.5 },
+  }).connect(delay);
+  lead.volume.value = -10;
+
+  // ---- BASS — portamento mono synth, Moog-style slide ----
+  bass = new Tone.MonoSynth({
+    oscillator: { type: 'sawtooth' },
+    filter: { Q: 3, type: 'lowpass', rolloff: -24, frequency: 600 },
+    envelope: { attack: 0.01, decay: 0.4, sustain: 0.7, release: 0.3 },
+    filterEnvelope: { attack: 0.02, decay: 0.3, sustain: 0.6, release: 0.4, baseFrequency: 80, octaves: 3 },
+    portamento: 0.06,
+  }).connect(bassGain);
+  bass.volume.value = -6;
+
+  // ---- FM BRASS STAB — DX7 brass patch character ----
+  // maxPolyphony: 4 — stabs are 3-note chords, one extra for overlap safety
+  stabSynth = new Tone.PolySynth(Tone.FMSynth, {
+    harmonicity: 1.0,
+    modulationIndex: 8,
+    oscillator: { type: 'sine' },
+    envelope: { attack: 0.005, decay: 0.15, sustain: 0.1, release: 0.25 },
+    modulation: { type: 'sawtooth' },
+    modulationEnvelope: { attack: 0.001, decay: 0.2, sustain: 0.0, release: 0.1 },
+  }).connect(delay);
+  stabSynth.maxPolyphony = 4;
+  stabSynth.volume.value = -12;
+
+  // ---- PAD — FM strings / slow attack wash ----
+  // maxPolyphony: 4 — 3-note chords, release shortened to 1.5s to free voices
+  pad = new Tone.PolySynth(Tone.FMSynth, {
+    harmonicity: 0.5,
+    modulationIndex: 3,
+    oscillator: { type: 'sine' },
+    envelope: { attack: 1.8, decay: 2.0, sustain: 0.8, release: 1.5 },
+    modulation: { type: 'sine' },
+    modulationEnvelope: { attack: 1.0, decay: 1.0, sustain: 0.5, release: 1.0 },
+  }).connect(reverb);
+  pad.maxPolyphony = 4;
+  pad.volume.value = -22;
+
+  // ---- ORCHESTRAL HIT — the defining 80s accent ----
+  // maxPolyphony: 4 — 2-note hits, short release so voices don't pile up
+  orchHit = new Tone.PolySynth(Tone.FMSynth, {
+    harmonicity: 2,
+    modulationIndex: 20,
+    oscillator: { type: 'sine' },
+    envelope: { attack: 0.001, decay: 0.5, sustain: 0.0, release: 0.5 },
+    modulation: { type: 'sawtooth' },
+    modulationEnvelope: { attack: 0.001, decay: 0.3, sustain: 0.0, release: 0.2 },
+  }).connect(reverb);
+  orchHit.maxPolyphony = 4;
+  orchHit.volume.value = -8;
+
+  // Solar wind texture
+  const autoFilter = new Tone.AutoFilter({ frequency: 0.3, baseFrequency: 100, octaves: 3 }).connect(reverb).start();
+  noise = new Tone.Noise('brown').connect(autoFilter);
+  noise.volume.value = -38;
+
+  // ---- SHIMMER — octave-up FM voice, only active in PEAK ----
+  shimmer = new Tone.FMSynth({
+    harmonicity: 5.0,
+    modulationIndex: 6,
+    oscillator: { type: 'sine' },
+    envelope: { attack: 0.008, decay: 0.2, sustain: 0.25, release: 0.8 },
+    modulation: { type: 'sine' },
+    modulationEnvelope: { attack: 0.005, decay: 0.3, sustain: 0.05, release: 0.4 },
+  }).connect(delay);
+  shimmer.volume.value = -22;
+
+  // ---- DRUMS — Kraftwerk-style electronic toms ----
+
+  // 808 kick — routes through kickGain for sidechain ducking
+  kick = new Tone.MembraneSynth({
+    pitchDecay: 0.18, octaves: 10,
+    envelope: { attack: 0.001, decay: 0.6, sustain: 0, release: 0.5 },
+  }).connect(kickGain);
+  kick.volume.value = -2;
+
+  // 808 clap
+  snare = new Tone.NoiseSynth({
+    noise: { type: 'white' },
+    envelope: { attack: 0.001, decay: 0.06, sustain: 0, release: 0.04 },
+  }).connect(gatedReverb);
+  snare.volume.value = -6;
+
+  // Electronic rim
+  rimshot = new Tone.MetalSynth({
+    frequency: 600,
+    envelope: { attack: 0.001, decay: 0.025, release: 0.008 },
+    harmonicity: 8, modulationIndex: 12, resonance: 6000, octaves: 0.3,
+  }).connect(compressor);
+  rimshot.volume.value = -16;
+
+  // Kraftwerk toms — three pitched MembraneSynths, very dry, short decay
+  tomHi = new Tone.MembraneSynth({
+    pitchDecay: 0.04, octaves: 5,
+    envelope: { attack: 0.001, decay: 0.18, sustain: 0, release: 0.12 },
+  }).connect(compressor);
+  tomHi.volume.value = -10;
+
+  tomMid = new Tone.MembraneSynth({
+    pitchDecay: 0.05, octaves: 6,
+    envelope: { attack: 0.001, decay: 0.22, sustain: 0, release: 0.15 },
+  }).connect(compressor);
+  tomMid.volume.value = -10;
+
+  tomLo = new Tone.MembraneSynth({
+    pitchDecay: 0.07, octaves: 7,
+    envelope: { attack: 0.001, decay: 0.28, sustain: 0, release: 0.18 },
+  }).connect(reverb); // lo tom gets a touch of reverb for depth
+  tomLo.volume.value = -8;
+
+  analyser = new Tone.Waveform(256);
+  Tone.getDestination().connect(analyser);
+}
+
+// ============================================================
+// SEQUENCER
+// ============================================================
+
+function startSequence() {
+  Tone.getTransport().bpm.value = parseInt($bpmSlider.value);
+
+  const totalSteps = solarData.length * 2;
+  let stepIndex = 0;
+  const STAB_POSITIONS = new Set([0, 3, 6, 10, 12]);
+
+  sequenceLoop = new Tone.Loop((time) => {
+    if (solarData.length === 0) return;
+
+    // Honour pending seek
+    if (seekStep >= 0) { stepIndex = seekStep; seekStep = -1; }
+
+    const dataStep  = stepIndex % solarData.length;
+    const d         = solarData[dataStep];
+
+    // Flare-jump intensity boost (decays over 16 steps)
+    const boostMult = flareBoostSteps > 0 ? 1.0 + (flareBoostSteps / 16) * 0.5 : 1.0;
+    if (flareBoostSteps > 0) flareBoostSteps--;
+
+    const int       = Math.min(1.0, d.intensity * boostMult);
+    const protonInt = protonData[dataStep] ? protonData[dataStep].intensity : int * 0.5;
+    const kpInt     = kpData[dataStep]     ? kpData[dataStep].intensity     : int * 0.3;
+
+    const globalPct     = stepIndex / totalSteps;
+    const section       = getSongSection(globalPct);
+    const sectionChanged = section.name !== currentSectionName;
+    currentSectionName  = section.name;
+
+    const phrasePos = stepIndex % 16;
+    const motif     = getMotifForSection(section.name);
+    const motifDeg  = motif[phrasePos];
+    const s         = SCALES[currentScale] || SCALES.in;
+    const baseDeg   = intensityToDegree(int, s.length);
+
+    currentStep = dataStep;
+
+    // Kp drives reverb wetness live — geomagnetic storm = huge wash
+    if (reverb) reverb.wet.rampTo(0.3 + kpInt * 0.5, 0.5);
+
+    Tone.getDraw().schedule(() => {
+      updateTelemetry(d, dataStep);
+      if (sectionChanged && $sectionDisplay) {
+        $sectionDisplay.textContent = section.name;
+        const cols = { INTRO:'var(--accent)', BUILD:'var(--accent-cyan)', PEAK:'var(--accent-magenta)', OUTRO:'var(--accent)' };
+        $sectionDisplay.style.color = cols[section.name] || 'var(--accent)';
+      }
+    }, time);
+
+    // ---- DX7 FM LEAD (X-ray flux) — with pitch jitter for organic feel ----
+    if (motifDeg !== null) {
+      const note  = scaleNote(currentScale, baseDeg + motifDeg, section.leadOct);
+      const vel   = 0.4 + int * 0.45 + (phrasePos === 0 ? 0.1 : 0);
+      // Pitch jitter: ±2–4 cents random detune per note — makes FM feel less digital
+      const jitter = (Math.random() - 0.5) * (4 + int * 4);
+      lead.detune.setValueAtTime(jitter, time);
+      lead.triggerAttackRelease(note, int > 0.55 ? '8n' : '16n', time, Math.min(vel, 0.9));
+
+      // ---- SHIMMER — octave-up FM, only in PEAK section ----
+      if (section.name === 'PEAK') {
+        const shimNote = scaleNote(currentScale, baseDeg + motifDeg, section.leadOct + 1);
+        const shimVel  = 0.2 + int * 0.2;
+        // Slight jitter offset so shimmer and lead don't perfectly align
+        const shimJitter = (Math.random() - 0.5) * 6;
+        shimmer.detune.setValueAtTime(shimJitter, time);
+        shimmer.triggerAttackRelease(shimNote, '16n', time, Math.min(shimVel, 0.45));
+      }
+    } else if (int > 0.6) {
+      const jitter = (Math.random() - 0.5) * 4;
+      lead.detune.setValueAtTime(jitter, time);
+      lead.triggerAttackRelease(scaleNote(currentScale, baseDeg + 2, section.leadOct), '32n', time, 0.3);
+    }
+
+    // ---- PORTAMENTO BASS (proton flux — lags X-rays by hours, natural counterpoint) ----
+    const bassPattern = BASS_PATTERNS[section.drums === 'sparse' ? 'sparse' : 'driving'];
+    const bPatDeg = bassPattern[phrasePos % 16];
+    if (bPatDeg !== null) {
+      const bassNote = scaleNote(currentScale, bPatDeg + Math.floor(protonInt * 2), 1);
+      bass.triggerAttackRelease(bassNote, '8n', time, 0.6 + protonInt * 0.25);
+    }
+
+    // ---- FM STRINGS PAD (Kp index drives swell) ----
+    if (phrasePos % 8 === 0) {
+      const padNotes = [
+        scaleNote(currentScale, baseDeg,     2),
+        scaleNote(currentScale, baseDeg + 2, 2),
+        scaleNote(currentScale, baseDeg + 4, 2),
+      ];
+      const kpPadVol = -30 + kpInt * 16 + (section.name === 'PEAK' ? 6 : 0);
+      pad.volume.rampTo(kpPadVol, 1.0);
+      pad.triggerAttackRelease(padNotes, '1m', time, 0.3 + kpInt * 0.35);
+    }
+
+    // ---- FM BRASS STABS (X-ray) ----
+    if (STAB_POSITIONS.has(phrasePos) && section.name !== 'OUTRO') {
+      const stabVel    = 0.5 + int * 0.35;
+      const voicingSet = int > 0.7 ? STAB_VOICINGS.tense :
+                         int > 0.45 ? STAB_VOICINGS.high :
+                         int > 0.25 ? STAB_VOICINGS.mid : STAB_VOICINGS.low;
+      const voicing    = voicingSet[Math.floor(phrasePos / 4) % voicingSet.length];
+      const stabNotes  = voicing.map(off => scaleNote(currentScale, baseDeg + off, 2));
+      stabSynth.triggerAttackRelease(stabNotes, '16n', time, Math.min(stabVel, 0.85));
+      stabSynth.volume.rampTo(section.name === 'INTRO' ? -20 : -12 + int * 4, 0.1);
+    }
+
+    // ---- ORCHESTRAL HIT (Kp gates extra intensity) ----
+    if (section.orch && phrasePos === 0 && int > 0.3) {
+      const hitVel = Math.min(0.95, (0.35 + int * 0.35) * (1 + kpInt * 0.4));
+      orchHit.triggerAttackRelease([
+        scaleNote(currentScale, baseDeg,     2),
+        scaleNote(currentScale, baseDeg + 4, 3),
+      ], '8n', time, hitVel);
+    }
+    if (section.orch && int > 0.7 && phrasePos === 8) {
+      orchHit.triggerAttackRelease([scaleNote(currentScale, baseDeg + 2, 3)], '8n', time, 0.3 + int * 0.3);
+    }
+
+    // ---- SOLAR WIND NOISE ----
+    noise.volume.setValueAtTime(-42 + int * 16, time);
+
+    // ---- DRUMS — Kraftwerk electronic pattern ----
+    const drumStyle = section.drums;
+
+    // 808 kick — direct gain automation for sidechain pump effect
+    if (phrasePos % 4 === 0) {
+      kick.triggerAttackRelease('C1', '8n', time, 0.9 + int * 0.08);
+      // Sidechain: snap gain down, ramp back up over 120ms
+      kickGain.gain.setValueAtTime(0.25, time);
+      kickGain.gain.linearRampToValueAtTime(1.0, time + 0.12);
+      bassGain.gain.setValueAtTime(0.3, time);
+      bassGain.gain.linearRampToValueAtTime(1.0, time + 0.12);
+    } else if (drumStyle === 'driving' && phrasePos === 10 && int > 0.35) {
+      kick.triggerAttackRelease('C1', '8n', time, 0.4);
+      kickGain.gain.setValueAtTime(0.5, time);
+      kickGain.gain.linearRampToValueAtTime(1.0, time + 0.08);
+      bassGain.gain.setValueAtTime(0.55, time);
+      bassGain.gain.linearRampToValueAtTime(1.0, time + 0.08);
+    }
+
+    // 808 clap — double burst on beats 2 and 4
+    if (drumStyle !== 'sparse') {
+      if (phrasePos === 4 || phrasePos === 12) {
+        snare.triggerAttackRelease('32n', time,         0.75 + int * 0.2);
+        snare.triggerAttackRelease('32n', time + 0.008, 0.5  + int * 0.15);
+      }
+      if (int > 0.7 && (phrasePos === 4 || phrasePos === 12)) {
+        snare.triggerAttackRelease('32n', time + 0.016, 0.3);
+      }
+    } else {
+      if (phrasePos === 8) snare.triggerAttackRelease('32n', time, 0.35);
+    }
+
+    // Electronic rim — syncopated accents
+    if (drumStyle !== 'sparse') {
+      if (phrasePos === 5 || phrasePos === 14) rimshot.triggerAttackRelease('32n', time, 0.4 + int * 0.2);
+      if (int > 0.55 && phrasePos === 9)       rimshot.triggerAttackRelease('32n', time, 0.3);
+    } else {
+      if (phrasePos === 6) rimshot.triggerAttackRelease('32n', time, 0.2);
+    }
+
+    // Kraftwerk toms — pitched fills replacing the hi-hat role
+    // Pattern: sparse = single accents, driving = cascading fills on phrase transitions
+    // Tom pitches are fixed (very Kraftwerk) — not tuned to scale
+    if (drumStyle === 'driving') {
+      // Phrase-end fill: cascade hi→mid→lo in the last 4 steps of a phrase
+      if (phrasePos === 12) tomHi.triggerAttackRelease('A2',  '16n', time, 0.55 + int * 0.2);
+      if (phrasePos === 13) tomMid.triggerAttackRelease('E2', '16n', time, 0.5  + int * 0.2);
+      if (phrasePos === 14) tomLo.triggerAttackRelease('B1',  '16n', time, 0.6  + int * 0.2);
+      // Mid-phrase accent on beat 3 position
+      if (phrasePos === 8 && int > 0.3)  tomHi.triggerAttackRelease('A2',  '16n', time, 0.4 + int * 0.15);
+      // Double tom on high solar activity
+      if (int > 0.6 && phrasePos === 2)  tomMid.triggerAttackRelease('E2', '16n', time, 0.35);
+      if (int > 0.75 && phrasePos === 6) tomLo.triggerAttackRelease('B1',  '16n', time, 0.4);
+    } else {
+      // Sparse: single tom hit on beat 3 for space
+      if (phrasePos === 8) tomMid.triggerAttackRelease('E2', '16n', time, 0.3 + int * 0.15);
+    }
+
+    stepIndex++;
+    if (stepIndex >= totalSteps) stepIndex = solarData.length;
+  }, '16n');
+
+  sequenceLoop.start(0);
+  noise.start();
+  Tone.getTransport().start();
+}
+
+function disposeAudio() {
+  const nodes = [
+    lead, shimmer, bass, stabSynth, pad, orchHit, noise,
+    kick, snare, rimshot, tomHi, tomMid, tomLo,
+    kickGain, bassGain,
+    delay, reverb, gatedReverb, compressor, analyser,
+  ];
+  for (const node of nodes) { try { if (node) node.dispose(); } catch(e) {} }
+  lead = shimmer = bass = stabSynth = pad = orchHit = noise = null;
+  kick = snare = rimshot = tomHi = tomMid = tomLo = null;
+  sidechainEnv = kickGain = bassGain = null;
+  delay = reverb = gatedReverb = compressor = analyser = null;
+}
+
+function stopSequence() {
+  if (sequenceLoop) { sequenceLoop.stop(); sequenceLoop.dispose(); sequenceLoop = null; }
+  if (noise) { try { noise.stop(); } catch(e) {} }
+  Tone.getTransport().stop();
+  Tone.getTransport().cancel();
+  Tone.getTransport().position = 0;
+  disposeAudio();
+  currentStep = -1;
+  currentSectionName = '';
+  if ($sectionDisplay) $sectionDisplay.textContent = '—';
+}
+
+// ============================================================
+// UI UPDATES
+// ============================================================
+
+function updateTelemetry(d, step) {
+  $tvFlareClass.textContent = d.flareClass;
+  $tvFlareClass.style.color = FLARE_COLORS[d.flareClass];
+  document.querySelector('.telem-cell.highlight').style.borderLeftColor = FLARE_COLORS[d.flareClass];
+  $tvFlux.textContent = d.flux.toExponential(2) + ' W/m²';
+  $tvIntensity.textContent = (d.intensity * 100).toFixed(1) + '%';
+  $tvTimestamp.textContent = (d.time_tag || '').replace('T',' ').slice(11,19) + ' UTC';
+  $tvStep.textContent = (step + 1) + '/' + solarData.length;
+  $intensityBar.style.width = (d.intensity * 100) + '%';
+  document.querySelectorAll('.flare-class').forEach(el => {
+    const cls = el.dataset.class;
+    el.classList.toggle('active', cls === d.flareClass);
+    el.style.color = cls === d.flareClass ? FLARE_COLORS[cls] : '';
+    el.querySelector('.flare-swatch').style.boxShadow = cls === d.flareClass ? `0 0 8px ${FLARE_COLORS[cls]}` : 'none';
+  });
+  $footerStatus.textContent = `PLAYING — STEP ${step + 1}/${solarData.length} — ${d.flareClass}-CLASS`;
+}
+
+// ============================================================
+// VISUALIZATION — cyan/magenta neon palette
+// ============================================================
+
+function resizeCanvas() {
+  const rect = $vizCanvas.getBoundingClientRect();
+  $vizCanvas.width  = rect.width * 2;
+  $vizCanvas.height = rect.height * 2;
+  ctx.scale(2, 2);
+}
+
+// Row layout: canvas split into 3 equal horizontal bands
+// Top: X-ray (cyan), Middle: Proton (yellow), Bottom: Kp (teal)
+function getRowY(rowIndex, H) {
+  const rowH  = H / 3;
+  const padT  = 4;
+  const padB  = 18; // space for label
+  return { top: rowIndex * rowH + padT, h: rowH - padT - padB };
+}
+
+function drawStaticViz() {
+  const W = $vizCanvas.width / 2;
+  const H = $vizCanvas.height / 2;
+  ctx.fillStyle = '#04080f';
+  ctx.fillRect(0, 0, W, H);
+  if (solarData.length === 0) return;
+
+  const barW = W / Math.max(solarData.length, 1);
+  const datasets = [
+    { data: solarData,  color: '#00b4ff', label: 'X-RAY' },
+    { data: protonData, color: '#ffe040', label: 'PROTON' },
+    { data: kpData,     color: '#00ffe0', label: 'Kp' },
+  ];
+
+  datasets.forEach(({ data, color, label }, ri) => {
+    const row = getRowY(ri, H);
+    // Row divider
+    ctx.strokeStyle = 'rgba(0,180,255,0.08)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, ri * H/3); ctx.lineTo(W, ri * H/3);
+    ctx.stroke();
+
+    // Row label
+    ctx.font = 'bold 9px "Share Tech Mono", monospace';
+    ctx.fillStyle = color + '60';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, 4, row.top + row.h + 13);
+
+    if (!data || data.length === 0) return;
+    data.forEach((d, i) => {
+      const h = d.intensity * row.h;
+      ctx.fillStyle = color + '30';
+      ctx.fillRect(i * barW + 1, row.top + row.h - h, barW - 2, h);
+    });
+  });
+}
+
+function drawViz() {
+  const W = $vizCanvas.width / 2;
+  const H = $vizCanvas.height / 2;
+
+  ctx.fillStyle = 'rgba(4, 8, 15, 0.2)';
+  ctx.fillRect(0, 0, W, H);
+
+  if (solarData.length === 0) { requestAnimationFrame(drawViz); return; }
+
+  const barW = W / Math.max(solarData.length, 1);
+  const datasets = [
+    { data: solarData,  color: '#00b4ff', glow: 'rgba(0,180,255,0.5)',  label: 'X-RAY' },
+    { data: protonData, color: '#ffe040', glow: 'rgba(255,224,64,0.5)', label: 'PROTON' },
+    { data: kpData,     color: '#00ffe0', glow: 'rgba(0,255,224,0.5)',  label: 'Kp' },
+  ];
+
+  datasets.forEach(({ data, color, glow, label }, ri) => {
+    const row = getRowY(ri, H);
+
+    // Row divider line
+    ctx.strokeStyle = 'rgba(0,180,255,0.1)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, ri * H/3); ctx.lineTo(W, ri * H/3);
+    ctx.stroke();
+
+    // Row label
+    ctx.font = 'bold 9px "Share Tech Mono", monospace';
+    ctx.fillStyle = color + '50';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, 4, row.top + row.h + 13);
+
+    if (!data || data.length === 0) return;
+
+    data.forEach((d, i) => {
+      const h       = d.intensity * row.h;
+      const isActive = i === currentStep;
+      const isPast   = i < currentStep;
+      const alpha    = isActive ? 1.0 : isPast ? 0.55 : 0.18;
+
+      // Parse color
+      const cr = parseInt(color.slice(1,3),16);
+      const cg = parseInt(color.slice(3,5),16);
+      const cb = parseInt(color.slice(5,7),16);
+
+      ctx.fillStyle = `rgba(${cr},${cg},${cb},${alpha})`;
+      ctx.fillRect(i * barW + 1, row.top + row.h - h, barW - 2, h);
+
+      if (isActive) {
+        ctx.shadowColor = glow;
+        ctx.shadowBlur  = 16;
+        ctx.fillStyle   = color;
+        ctx.fillRect(i * barW + 1, row.top + row.h - h, barW - 2, h);
+        ctx.shadowBlur  = 0;
+      }
+    });
+
+    // Playhead — full height of row
+    if (currentStep >= 0 && currentStep < data.length) {
+      const px = currentStep * barW + barW / 2;
+      ctx.strokeStyle = 'rgba(0,255,224,0.5)';
+      ctx.lineWidth   = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(px, ri * H/3);
+      ctx.lineTo(px, (ri + 1) * H/3);
+      ctx.stroke();
+    }
+  });
+
+  // X-ray row: show flare class label on active step
+  if (currentStep >= 0 && solarData[currentStep]) {
+    const d    = solarData[currentStep];
+    const row  = getRowY(0, H);
+    const px   = currentStep * barW + barW / 2;
+    const fc   = d.flareClass;
+    const fcColor = FLARE_COLORS[fc];
+    ctx.font      = 'bold 10px "Share Tech Mono", monospace';
+    ctx.fillStyle = fcColor;
+    ctx.textAlign = 'center';
+    ctx.fillText(fc, px, row.top + row.h + 13);
+  }
+
+  // Waveform overlay on bottom row
+  if (analyser && isPlaying) {
+    const waveform = analyser.getValue();
+    const row = getRowY(2, H);
+    ctx.strokeStyle = 'rgba(0,255,224,0.3)';
+    ctx.lineWidth   = 1;
+    ctx.beginPath();
+    const sliceW = W / waveform.length;
+    for (let i = 0; i < waveform.length; i++) {
+      const v = (waveform[i] + 1) / 2;
+      const y = row.top + (1 - v) * row.h;
+      if (i === 0) ctx.moveTo(0, y); else ctx.lineTo(i * sliceW, y);
+    }
+    ctx.stroke();
+  }
+
+  requestAnimationFrame(drawViz);
+}
+
+// Canvas click-to-seek
+$vizCanvas.addEventListener('click', (e) => {
+  if (solarData.length === 0) return;
+  const rect  = $vizCanvas.getBoundingClientRect();
+  const xFrac = (e.clientX - rect.left) / rect.width;
+  const step  = Math.floor(xFrac * solarData.length);
+  seekToStep(step, false);
+});
+
+// ============================================================
+// EVENT HANDLERS
+// ============================================================
+
+$btnPlay.addEventListener('click', async () => {
+  if (isPlaying) {
+    stopSequence();
+    isPlaying = false;
+    $btnPlay.textContent = '▶ ENGAGE';
+    $btnPlay.className = 'btn-play play';
+    $statusDot.className = 'status-dot';
+    $footerStatus.textContent = 'IDLE';
+    currentStep = -1;
+    drawStaticViz();
+  } else {
+    if (solarData.length === 0) await fetchSolarData();
+    await Tone.start();
+    initAudio();
+    startSequence();
+    isPlaying = true;
+    $btnPlay.textContent = '■ STOP';
+    $btnPlay.className = 'btn-play stop';
+    $statusDot.className = 'status-dot active';
+  }
+});
+
+$btnRefresh.addEventListener('click', async () => {
+  const wasPlaying = isPlaying;
+  if (wasPlaying) { stopSequence(); isPlaying = false; }
+  await fetchSolarData();
+  if (wasPlaying) {
+    await Tone.start(); initAudio(); startSequence();
+    isPlaying = true;
+    $btnPlay.textContent = '■ STOP';
+    $btnPlay.className = 'btn-play stop';
+    $statusDot.className = 'status-dot active';
+  }
+});
+
+$btnInfo.addEventListener('click', () => {
+  $infoPanel.classList.toggle('open');
+  $btnInfo.textContent = $infoPanel.classList.contains('open') ? 'CLOSE' : 'INFO';
+});
+
+$bpmSlider.addEventListener('input', () => {
+  $bpmVal.textContent = $bpmSlider.value;
+  if (isPlaying) Tone.getTransport().bpm.value = parseInt($bpmSlider.value);
+});
+$reverbSlider.addEventListener('input', () => {
+  $reverbVal.textContent = $reverbSlider.value;
+  if (reverb) reverb.wet.value = parseInt($reverbSlider.value) / 100;
+});
+$delaySlider.addEventListener('input', () => {
+  $delayVal.textContent = $delaySlider.value;
+  if (delay) delay.wet.value = parseInt($delaySlider.value) / 100;
+});
+$stabSlider.addEventListener('input', () => {
+  $stabVal.textContent = $stabSlider.value;
+  if (stabSynth) stabSynth.volume.value = -30 + (parseInt($stabSlider.value) / 100) * 22;
+});
+$scaleSelect.addEventListener('change', () => { currentScale = $scaleSelect.value; });
+$stepsSelect.addEventListener('change', async () => {
+  stepCount = parseInt($stepsSelect.value);
+  const wasPlaying = isPlaying;
+  if (wasPlaying) { stopSequence(); isPlaying = false; }
+  if (rawEvents.length > 0) { solarData = downsampleData(rawEvents, stepCount); drawStaticViz(); }
+  else { await fetchSolarData(); }
+  if (wasPlaying) { startSequence(); isPlaying = true; }
+});
+
+// ============================================================
+// INIT
+// ============================================================
+
+window.addEventListener('resize', () => { resizeCanvas(); drawStaticViz(); });
+
+(async function init() {
+  resizeCanvas();
+  await fetchSolarData();
+  requestAnimationFrame(drawViz);
+})();
+</script>
+</body>
+</html>
